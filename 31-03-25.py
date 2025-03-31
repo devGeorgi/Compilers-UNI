@@ -30,16 +30,17 @@ class MyParser():
             self.perror(expected)
             
     def parse(self):
-        self.Stmt_list()
+        sl = self.Stmt_list()
         self.match(None)
-        print("Parsing successful")
+        return sl
 
     def Stmt_list(self): # EDW
         if self.next_symbol.token == 'ID' or self.next_symbol.token == 'print':
-            self.Stmt()
-            self.Stmt_list()
+            s = self.Stmt()
+            se = self.Stmt_list()
+            return [s] + se
         elif self.next_symbol.token is None:
-            return
+            return []
         else:
             self.perror('ID or print')
     
@@ -54,9 +55,18 @@ class MyParser():
 
             self.symbol_table[name] = f
 
+            position = f"at line: {self.next_symbol.lineno} and character position: {self.next_symbol.charpos}"
+            tree = ASTNode(attributes={'type': 'ASSIGN', 'name': name, 'position': position}, subnodes=[f])
+            #print (tree)
+            return tree
+
         elif self.next_symbol.token == 'print':
             self.match('print')
-            print(self.Expr())
+            f = self.Expr()
+            position = f"at line: {self.next_symbol.lineno} and character position: {self.next_symbol.charpos}"
+            tree = ASTNode(attributes={'type': 'PRINT', 'position': position}, subnodes=[f])
+            #print (tree)
+            return tree
         else:
             self.perror('ID or print')
 
@@ -115,11 +125,8 @@ class MyParser():
             while self.next_symbol.token in ["+", "-"]:
                 op = self.Addop()
                 f2 = self.Term()
-
-                if op == "+":
-                    f += f2
-                elif op == "-":
-                    f -= f2
+                position = f"at line: {self.next_symbol.lineno} and character position: {self.next_symbol.charpos}"
+                f = ASTNode(attributes={'type': 'OP', 'func': op, 'position': position}, subnodes=[f,f2])
 
             return f
         else:
@@ -129,20 +136,26 @@ class MyParser():
         if self.next_symbol.token in ['(', 'ID', 'NUMBER', "+", "-"]:
             f = self.Factor()
 
-            while self.next_symbol.token in ["*", "/", "%"]:
+            while self.next_symbol.token in ["*", "/"]:
+                position = f"at line: {self.next_symbol.lineno} and character position: {self.next_symbol.charpos}"
                 op = self.Mulop()
                 f2 = self.Factor()
-
-                if op == "*":
-                    f *= f2
-                elif op == "/":
-                    f /= f2
-                elif op == "%":
-                    f %= f2
+                f = ASTNode(attributes={'type': 'OP', 'func': op, "position": position}, subnodes=[f,f2])
 
             return f
         else:
             self.perror('TERM (, ID or NUMBER')
+
+text = """
+a = 2 + 7.55*44
+print a
+b = 3*(a-99.01)
+print b*0.23
+c = 5-3-2
+print c
+d = 8/4/2
+print d
+"""
 
 t = Tokenizer()
 
@@ -154,26 +167,18 @@ t.pattern("[-+*/%()=]", TokenAction.TEXT)
 t.pattern(r'\s+', TokenAction.IGNORE)
 t.pattern('.',TokenAction.ERROR)
 
-text = """
-a = 2 + 7.55*44
-print a
-b = 3*(a-99.01)
-print b*0.23
-c = 5-3-2
-print c
-d = 8/4/2
-print d
-e = 10%4
-print e
-"""
-
 scanner = t.scan(text)
 
 parser = MyParser(scanner)
 
 try:
-    parser.parse()
+    parse_code = parser.parse()
+    #print ("parsed code:", parse_code)
 
     # print(parser.symbol_table)
 except (TokenizerError, ParseError, RunError) as e:
     print(e)
+else :
+    print(parse_code)
+    for i in parse_code:
+        print(i)
