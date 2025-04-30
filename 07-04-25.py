@@ -238,11 +238,11 @@ print a
 b = 3*(a-99.01)
 print b*0.23
 c = 5-3-2
-print c`~
+print c
 d = 8/4/2
 print d
 e = c > a-1255 and not (b==56 * a or c!=0 or a >=b)
-print e~
+print e
 """
 
 t = Tokenizer()
